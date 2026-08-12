@@ -1,0 +1,118 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:screenshot/screenshot.dart';
+
+import 'package:shelfy/src/models/media_item.dart';
+import 'package:shelfy/src/providers/shelf_provider.dart';
+import 'package:shelfy/src/services/export_service.dart';
+import 'package:shelfy/src/ui/widgets/empty_shelf_view.dart';
+import 'package:shelfy/src/ui/widgets/media_card.dart';
+import 'package:shelfy/src/ui/widgets/media_details_sheet.dart';
+import 'package:shelfy/src/ui/widgets/shelf_frame.dart';
+
+/// Compact desktop grid metrics for the shelving.
+const double kMaxCardWidth = 170;
+const double kGridGap = 16;
+const double kGridPadding = 16;
+const double kGridRowGap = 20;
+
+/// The main canvas. A `Screenshot` + `RepaintBoundary` around the live
+/// [ShelfFrame] powers the "current view" HD export.
+class ShelfCanvas extends StatelessWidget {
+  const ShelfCanvas({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final ExportService export = context.read<ExportService>();
+    final ShelfProvider shelf = context.watch<ShelfProvider>();
+
+    return Screenshot(
+      controller: export.controller,
+      child: LayoutBuilder(
+        builder: (BuildContext context, BoxConstraints constraints) {
+          final double available =
+              constraints.maxWidth.isFinite ? constraints.maxWidth : 0;
+          final ShelfLayout layout = ShelfLayout.fromWidth(available);
+          final Widget body = shelf.isEmpty
+              ? const Expanded(child: EmptyShelfView())
+              : Expanded(
+                  child: Scrollbar(
+                    thumbVisibility: false,
+                    child: CustomScrollView(
+                      key: const Key('shelf-grid'),
+                      physics: const BouncingScrollPhysics(
+                        parent: AlwaysScrollableScrollPhysics(),
+                      ),
+                      slivers: <Widget>[
+                        SliverPadding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: kGridPadding,
+                            vertical: 18,
+                          ),
+                          sliver: SliverGrid(
+                            gridDelegate:
+                                SliverGridDelegateWithFixedCrossAxisCount(
+                              crossAxisCount: layout.columns,
+                              mainAxisSpacing: kGridRowGap,
+                              crossAxisSpacing: kGridGap,
+                              childAspectRatio: layout.cardAspectRatio,
+                            ),
+                            delegate: SliverChildBuilderDelegate(
+                              (BuildContext _, int index) {
+                                final item = shelf.items[index];
+                                return MediaCard(
+                                  item: item,
+                                  width: layout.cardWidth,
+                                  onTap: _openDetails(context, item),
+                                  onLongPress: _confirmRemove(context, item),
+                                );
+                              },
+                              childCount: shelf.items.length,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+          return ShelfFrame(pieceCount: shelf.items.length, body: body);
+        },
+      ),
+    );
+  }
+
+  VoidCallback _openDetails(BuildContext context, MediaItem item) =>
+      () => showMediaDetails(context, item);
+
+  VoidCallback _confirmRemove(BuildContext context, MediaItem item) =>
+      () => confirmRemove(context, item);
+}
+
+/// Responsive grid maths: fixed cover proportions, exact per-column cells.
+class ShelfLayout {
+  const ShelfLayout({required this.columns, required this.cardWidth});
+
+  final int columns;
+  final double cardWidth;
+
+  /// The text block below each cover.
+  static const double textBlock = MediaCard.textBlockHeight + 12;
+
+  /// The cover occupies a 1 : 0.62 box.
+  static const double coverAspect = 0.62;
+
+  double get cardHeight => cardWidth / coverAspect + textBlock;
+
+  double get cardAspectRatio => cardWidth / cardHeight;
+
+  /// Columns limited by the *frame interior*, then ceil'd so cells never
+  /// exceed [kMaxCardWidth].
+  static ShelfLayout fromWidth(double width) {
+    int columns = ((width - kGridPadding * 2 + kGridGap) / (kMaxCardWidth + kGridGap))
+        .floor();
+    if (columns < 1) columns = 1;
+    final double cardWidth =
+        (width - kGridPadding * 2 - kGridGap * (columns - 1)) / columns;
+    return ShelfLayout(columns: columns, cardWidth: cardWidth);
+  }
+}

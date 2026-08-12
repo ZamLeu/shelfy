@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "696601158727",
+    "project_id": "shelfy-a7494",
+    "storage_bucket": "shelfy-a7494.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:696601158727:android:536fc95fe7c4ae02437d62",
+        "android_client_info": {
+          "package_name": "com.example.shelfy"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDyTEKWYnxTFX_Ezg1Fe1EiZ86JgWZYjus"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
