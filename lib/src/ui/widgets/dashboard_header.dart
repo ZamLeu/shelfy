@@ -5,8 +5,10 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 
 import 'package:shelfy/src/providers/shelf_provider.dart';
+import 'package:shelfy/src/providers/auth_provider.dart';
 import 'package:shelfy/src/services/export_service.dart';
 import 'package:shelfy/src/theme/app_colors.dart';
+import 'package:shelfy/src/ui/screens/auth_screen.dart';
 import 'package:shelfy/src/ui/widgets/auth_chip.dart';
 
 /// Top chrome: wordmark, the one-click PNG export, and the Google auth chip.
@@ -30,13 +32,22 @@ class DashboardHeader extends StatelessWidget {
   }
 
   Widget _exportAction(BuildContext context) {
+    final AuthProvider auth = context.read<AuthProvider>();
+    // Saving a PNG is a guest write action — route to the login prompt.
+    final VoidCallback onTap = auth.isGuest
+        ? () => showAuthPrompt(context)
+        : () => _export(context, ExportMode.fullShelf);
+    final VoidCallback onLongPress = auth.isGuest
+        ? () => showAuthPrompt(context)
+        : () => _showExportMenu(context);
+
     return Tooltip(
       message: 'Export your shelf (long-press for options)',
       child: InkWell(
         key: const Key('export-button'),
         customBorder: const CircleBorder(),
-        onTap: () => _export(context, ExportMode.fullShelf),
-        onLongPress: () => _showExportMenu(context),
+        onTap: onTap,
+        onLongPress: onLongPress,
         child: Container(
           width: 36,
           height: 36,
