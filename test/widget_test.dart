@@ -1,6 +1,5 @@
-// Shelfy smoke tests — verify the app boots with an empty shelf, renders a
-// shelved card, and opens the add dialog. Uses an in-memory repository so the
-// suite runs without Hive or platform plugins.
+// Shelfy widget tests — the auth gate, guest preview mode, and the vault grid.
+// Uses an in-memory repository so the suite runs without Hive or plugins.
 
 import 'dart:async';
 
@@ -8,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import 'package:shelfy/src/auth/user_profile.dart';
 import 'package:shelfy/src/data/media_repository.dart';
 import 'package:shelfy/src/models/media_item.dart';
 import 'package:shelfy/src/providers/auth_provider.dart';
@@ -22,32 +22,88 @@ void main() {
     GoogleFonts.config.allowRuntimeFetching = false;
   });
 
-  Widget buildApp(ShelfProvider shelf) {
+  ShelfProvider freshShelf() =>
+      ShelfProvider(_MemoryMediaRepository())..start();
+
+  AuthProvider signedIn() {
+    final AuthProvider auth = AuthProvider();
+    auth.setProfileForTesting(
+      const UserProfile(displayName: 'Azam', email: 'azam@example.com'),
+    );
+    return auth;
+  }
+
+  AuthProvider guest() {
+    final AuthProvider auth = AuthProvider();
+    auth.continueAsGuest();
+    return auth;
+  }
+
+  Widget buildApp({required AuthProvider auth, required ShelfProvider shelf}) {
     return ShelfyApp(
       shelfProvider: shelf,
-      authProvider: AuthProvider(),
+      authProvider: auth,
       exportService: ExportService(),
     );
   }
 
-  testWidgets('boots to the empty-shelf callout with the offline greeting',
+  testWidgets('boots to the auth screen when signed out',
       (WidgetTester tester) async {
-    final ShelfProvider shelf =
-        ShelfProvider(_MemoryMediaRepository())..start();
-    await tester.pumpWidget(buildApp(shelf));
+    final ShelfProvider shelf = freshShelf();
+    await tester.pumpWidget(buildApp(auth: AuthProvider(), shelf: shelf));
     await tester.pumpAndSettle();
 
     expect(find.text('SHELFY'), findsOneWidget);
+    expect(find.text('Welcome back to your vault'), findsOneWidget);
+    expect(find.text('LOG IN'), findsOneWidget);
+    expect(find.text('SIGN UP'), findsOneWidget);
+    expect(find.text('Continue as guest'), findsOneWidget);
+    expect(find.byKey(const Key('auth-submit')), findsOneWidget);
+  });
+
+  testWidgets('guest entry opens the vault in preview mode',
+      (WidgetTester tester) async {
+    final ShelfProvider shelf = freshShelf();
+    await tester.pumpWidget(buildApp(auth: AuthProvider(), shelf: shelf));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.byKey(const Key('auth-guest')));
+    await tester.tap(find.byKey(const Key('auth-guest')));
+    await tester.pumpAndSettle();
+
     expect(find.text('My Personal Collection'), findsOneWidget);
-    expect(find.text('YOUR CABINET AWAITS ITS FIRST PIECE'), findsOneWidget);
+    expect(find.text('The shelf is empty.'), findsOneWidget);
+    expect(find.text('PREVIEW'), findsOneWidget);
+  });
+
+  testWidgets('guests get a log-in prompt instead of the add dialog',
+      (WidgetTester tester) async {
+    final ShelfProvider shelf = freshShelf();
+    await tester.pumpWidget(buildApp(auth: guest(), shelf: shelf));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('fab-add')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Save pieces to your shelf'), findsOneWidget);
+    expect(find.text('Log in or create an account'), findsOneWidget);
+    expect(find.text('Add to your shelf'), findsNothing);
+  });
+
+  testWidgets('signed-in users see their vault greeting',
+      (WidgetTester tester) async {
+    final ShelfProvider shelf = freshShelf();
+    await tester.pumpWidget(buildApp(auth: signedIn(), shelf: shelf));
+    await tester.pumpAndSettle();
+
+    expect(find.text("Azam's Vault"), findsOneWidget);
     expect(find.text('The shelf is empty.'), findsOneWidget);
   });
 
   testWidgets('shelving an item renders a card and updates the count badges',
       (WidgetTester tester) async {
-    final ShelfProvider shelf =
-        ShelfProvider(_MemoryMediaRepository())..start();
-    await tester.pumpWidget(buildApp(shelf));
+    final ShelfProvider shelf = freshShelf();
+    await tester.pumpWidget(buildApp(auth: signedIn(), shelf: shelf));
     await tester.pumpAndSettle();
 
     final MediaItem? added = await shelf.addItem(
@@ -68,9 +124,8 @@ void main() {
 
   testWidgets('the floating action button opens the add dialog',
       (WidgetTester tester) async {
-    final ShelfProvider shelf =
-        ShelfProvider(_MemoryMediaRepository())..start();
-    await tester.pumpWidget(buildApp(shelf));
+    final ShelfProvider shelf = freshShelf();
+    await tester.pumpWidget(buildApp(auth: signedIn(), shelf: shelf));
     await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const Key('fab-add')));
@@ -79,6 +134,69 @@ void main() {
     expect(find.text('Add to your shelf'), findsNWidgets(2)); // title + CTA
     expect(find.text('Reserve a piece of your collection.'), findsOneWidget);
     expect(find.byKey(const Key('add-submit')), findsOneWidget);
+  });
+
+  testWidgets('category badges filter the grid',
+      (WidgetTester tester) async {
+    final ShelfProvider shelf = freshShelf();
+    await tester.pumpWidget(buildApp(auth: signedIn(), shelf: shelf));
+    await tester.pumpAndSettle();
+
+    await shelf.addItem(
+        title: 'Dune', category: MediaCategory.book, rating: 4.5);
+    await shelf.addItem(
+        title: 'Inception', category: MediaCategory.movie, rating: 5.0);
+    await tester.pumpAndSettle();
+
+    expect(find.text('⭐ 2'), findsOneWidget);
+    expect(find.text('Dune'), findsOneWidget);
+    expect(find.text('Inception'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('filter-b')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Dune'), findsOneWidget);
+    expect(find.text('Inception'), findsNothing);
+
+    await tester.tap(find.byKey(const Key('filter-b')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Dune'), findsOneWidget);
+    expect(find.text('Inception'), findsOneWidget);
+  });
+
+  testWidgets('editing a piece from the details sheet updates its title',
+      (WidgetTester tester) async {
+    final ShelfProvider shelf = freshShelf();
+    await tester.pumpWidget(buildApp(auth: signedIn(), shelf: shelf));
+    await tester.pumpAndSettle();
+
+    await shelf.addItem(
+        title: 'Dune', category: MediaCategory.book, rating: 4.5);
+    await shelf.addItem(
+        title: 'Inception', category: MediaCategory.movie, rating: 5.0);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Dune'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Edit'), findsOneWidget);
+    await tester.ensureVisible(find.text('Edit'));
+    await tester.tap(find.text('Edit'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Edit this piece'), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('add-title')), 'Dune Messiah');
+    await tester.ensureVisible(find.byKey(const Key('add-submit')));
+    await tester.tap(find.byKey(const Key('add-submit')));
+    await tester.pumpAndSettle();
+
+    // Dismiss the still-open details sheet so the grid alone is inspected.
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Dune Messiah'), findsOneWidget);
+    expect(find.text('Dune'), findsNothing);
   });
 }
 
