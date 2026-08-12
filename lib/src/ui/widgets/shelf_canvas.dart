@@ -3,8 +3,10 @@ import 'package:provider/provider.dart';
 import 'package:screenshot/screenshot.dart';
 
 import 'package:shelfy/src/models/media_item.dart';
+import 'package:shelfy/src/providers/auth_provider.dart';
 import 'package:shelfy/src/providers/shelf_provider.dart';
 import 'package:shelfy/src/services/export_service.dart';
+import 'package:shelfy/src/ui/screens/auth_screen.dart';
 import 'package:shelfy/src/ui/widgets/empty_shelf_view.dart';
 import 'package:shelfy/src/ui/widgets/media_card.dart';
 import 'package:shelfy/src/ui/widgets/media_details_sheet.dart';
@@ -97,8 +99,14 @@ class ShelfCanvas extends StatelessWidget {
   VoidCallback _openDetails(BuildContext context, MediaItem item) =>
       () => showMediaDetails(context, item);
 
-  VoidCallback _confirmRemove(BuildContext context, MediaItem item) =>
-      () => confirmRemove(context, item);
+  /// Long-press remove is a write action: guests get the log-in prompt instead.
+  VoidCallback _confirmRemove(BuildContext context, MediaItem item) => () {
+        if (context.read<AuthProvider>().isGuest) {
+          showAuthPrompt(context);
+        } else {
+          confirmRemove(context, item);
+        }
+      };
 }
 
 /// Responsive grid maths: fixed cover proportions, exact per-column cells.

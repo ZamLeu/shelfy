@@ -5,7 +5,7 @@ import 'package:shelfy/src/providers/auth_provider.dart';
 import 'package:shelfy/src/providers/shelf_provider.dart';
 import 'package:shelfy/src/services/export_service.dart';
 import 'package:shelfy/src/theme/app_theme.dart';
-import 'package:shelfy/src/ui/screens/home_screen.dart';
+import 'package:shelfy/src/ui/widgets/auth_gate.dart';
 
 /// App root. Providers are constructed by the caller so tests can inject
 /// in-memory fakes.
@@ -33,7 +33,7 @@ class ShelfyApp extends StatelessWidget {
         title: 'Shelfy',
         debugShowCheckedModeBanner: false,
         theme: AppTheme.light(),
-        home: const HomeScreen(),
+        home: const AuthGate(),
       ),
     );
   }

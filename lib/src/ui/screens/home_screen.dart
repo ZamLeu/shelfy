@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
+import 'package:shelfy/src/providers/auth_provider.dart';
+import 'package:shelfy/src/ui/screens/auth_screen.dart';
 import 'package:shelfy/src/ui/widgets/add_media_dialog.dart';
 import 'package:shelfy/src/ui/widgets/dashboard_header.dart';
 import 'package:shelfy/src/ui/widgets/greeting_section.dart';
@@ -15,7 +18,14 @@ class HomeScreen extends StatelessWidget {
       floatingActionButton: FloatingActionButton(
         key: const Key('fab-add'),
         tooltip: 'Reserve a piece',
-        onPressed: () => AddMediaDialog.show(context),
+        onPressed: () {
+          final AuthProvider auth = context.read<AuthProvider>();
+          if (auth.isGuest) {
+            showAuthPrompt(context);
+          } else {
+            AddMediaDialog.show(context);
+          }
+        },
         child: const Icon(Icons.add, size: 26),
       ),
       body: SafeArea(

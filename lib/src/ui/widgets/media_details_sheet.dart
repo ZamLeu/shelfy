@@ -4,8 +4,10 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import 'package:shelfy/src/models/media_item.dart';
+import 'package:shelfy/src/providers/auth_provider.dart';
 import 'package:shelfy/src/providers/shelf_provider.dart';
 import 'package:shelfy/src/theme/app_colors.dart';
+import 'package:shelfy/src/ui/screens/auth_screen.dart';
 import 'package:shelfy/src/ui/widgets/add_media_dialog.dart';
 import 'package:shelfy/src/ui/widgets/catalog_tag.dart';
 import 'package:shelfy/src/ui/widgets/media_card.dart';
@@ -56,6 +58,15 @@ class MediaDetailsSheet extends StatelessWidget {
   const MediaDetailsSheet({super.key, required this.item});
 
   final MediaItem item;
+
+  /// Guests can browse but not edit/remove — any write tap opens the prompt.
+  VoidCallback _guestActions(BuildContext context, VoidCallback action) {
+    final AuthProvider auth = context.read<AuthProvider>();
+    if (auth.isGuest) {
+      return () => showAuthPrompt(context);
+    }
+    return action;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -176,13 +187,16 @@ class MediaDetailsSheet extends StatelessWidget {
           Row(
             children: <Widget>[
               OutlinedButton.icon(
-                onPressed: () => AddMediaDialog.showEdit(context, current),
+                onPressed: _guestActions(context, () {
+                  AddMediaDialog.showEdit(context, current);
+                }),
                 icon: const Icon(Icons.edit_outlined, size: 18),
                 label: const Text('Edit'),
               ),
               const SizedBox(width: 8),
               OutlinedButton.icon(
-                onPressed: () => confirmRemove(context, current),
+                onPressed:
+                    _guestActions(context, () => confirmRemove(context, current)),
                 icon: const Icon(Icons.delete_outline, size: 18),
                 label: const Text('Remove'),
               ),
