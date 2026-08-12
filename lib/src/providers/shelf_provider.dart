@@ -14,8 +14,22 @@ class ShelfProvider extends ChangeNotifier {
   StreamSubscription<void>? _subscription;
   List<MediaItem> _items = const <MediaItem>[];
   bool _loading = true;
+  MediaCategory? _filter;
 
   List<MediaItem> get items => _items;
+
+  /// The active category filter (null = whole shelf).
+  MediaCategory? get filter => _filter;
+
+  bool get isFiltered => _filter != null;
+
+  /// Items the grid should draw: the whole shelf, or only the filtered
+  /// category when a filter badge is selected.
+  List<MediaItem> get visibleItems => _filter == null
+      ? _items
+      : _items
+          .where((MediaItem item) => item.category == _filter)
+          .toList();
 
   bool get isLoading => _loading;
 
@@ -32,6 +46,13 @@ class ShelfProvider extends ChangeNotifier {
 
   int countFor(MediaCategory category) =>
       _items.where((MediaItem item) => item.category == category).length;
+
+  /// Toggles the category filter. UI taps a selected badge again to clear it.
+  void setFilter(MediaCategory? category) {
+    if (_filter == category) return;
+    _filter = category;
+    notifyListeners();
+  }
 
   /// Attach to the repository's change stream. Called once after construction.
   void start() {

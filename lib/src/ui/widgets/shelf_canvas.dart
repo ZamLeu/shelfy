@@ -32,10 +32,22 @@ class ShelfCanvas extends StatelessWidget {
         builder: (BuildContext context, BoxConstraints constraints) {
           final double available =
               constraints.maxWidth.isFinite ? constraints.maxWidth : 0;
-          final ShelfLayout layout =
-              ShelfLayout.fromWidth(available, itemCount: shelf.items.length);
-          final Widget body = shelf.isEmpty
-              ? const Expanded(child: EmptyShelfView())
+          final List<MediaItem> visible = shelf.visibleItems;
+          final ShelfLayout layout = ShelfLayout.fromWidth(
+            available,
+            itemCount: shelf.isFiltered ? -1 : visible.length,
+          );
+          final Widget body = visible.isEmpty
+              ? Expanded(
+                  child: shelf.isFiltered
+                      ? EmptyShelfView(
+                          title:
+                              'No ${shelf.filter!.pluralLabel.toLowerCase()} on this shelf yet',
+                          message:
+                              'Tap the ${shelf.filter!.emoji} badge again to see everything.',
+                        )
+                      : const EmptyShelfView(),
+                )
               : Expanded(
                   child: Scrollbar(
                     thumbVisibility: false,
@@ -60,7 +72,7 @@ class ShelfCanvas extends StatelessWidget {
                             ),
                             delegate: SliverChildBuilderDelegate(
                               (BuildContext _, int index) {
-                                final item = shelf.items[index];
+                                final item = visible[index];
                                 return MediaCard(
                                   item: item,
                                   width: layout.cardWidth,
@@ -68,7 +80,7 @@ class ShelfCanvas extends StatelessWidget {
                                   onLongPress: _confirmRemove(context, item),
                                 );
                               },
-                              childCount: shelf.items.length,
+                              childCount: visible.length,
                             ),
                           ),
                         ),
@@ -76,7 +88,7 @@ class ShelfCanvas extends StatelessWidget {
                     ),
                   ),
                 );
-          return ShelfFrame(pieceCount: shelf.items.length, body: body);
+          return ShelfFrame(pieceCount: visible.length, body: body);
         },
       ),
     );
