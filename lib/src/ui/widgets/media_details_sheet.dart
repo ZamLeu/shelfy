@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import 'package:shelfy/src/models/media_item.dart';
 import 'package:shelfy/src/providers/shelf_provider.dart';
 import 'package:shelfy/src/theme/app_colors.dart';
+import 'package:shelfy/src/ui/widgets/add_media_dialog.dart';
 import 'package:shelfy/src/ui/widgets/catalog_tag.dart';
 import 'package:shelfy/src/ui/widgets/media_card.dart';
 import 'package:shelfy/src/ui/widgets/rating_pill.dart';
@@ -174,6 +175,12 @@ class MediaDetailsSheet extends StatelessWidget {
           const SizedBox(height: 26),
           Row(
             children: <Widget>[
+              OutlinedButton.icon(
+                onPressed: () => AddMediaDialog.showEdit(context, current),
+                icon: const Icon(Icons.edit_outlined, size: 18),
+                label: const Text('Edit'),
+              ),
+              const SizedBox(width: 8),
               OutlinedButton.icon(
                 onPressed: () => confirmRemove(context, current),
                 icon: const Icon(Icons.delete_outline, size: 18),

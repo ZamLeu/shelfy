@@ -10,9 +10,13 @@ import 'package:shelfy/src/providers/shelf_provider.dart';
 import 'package:shelfy/src/theme/app_colors.dart';
 import 'package:shelfy/src/ui/widgets/star_rating_input.dart';
 
-/// Modal overlay to reserve a new piece: title, genre, cover URL, rating.
+/// Modal overlay to reserve a new piece (or edit an existing one): title,
+/// genre, cover URL, rating.
 class AddMediaDialog extends StatefulWidget {
-  const AddMediaDialog({super.key});
+  const AddMediaDialog({super.key, this.initial});
+
+  /// The piece being edited, or null for a fresh entry.
+  final MediaItem? initial;
 
   static Future<void> show(BuildContext context) {
     return showModalBottomSheet<void>(
@@ -23,25 +27,48 @@ class AddMediaDialog extends StatefulWidget {
     );
   }
 
+  static Future<void> showEdit(BuildContext context, MediaItem item) {
+    return showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => AddMediaDialog(initial: item),
+    );
+  }
+
   @override
   State<AddMediaDialog> createState() => _AddMediaDialogState();
 }
 
 class _AddMediaDialogState extends State<AddMediaDialog> {
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
-  final TextEditingController _title = TextEditingController();
-  final TextEditingController _notes = TextEditingController();
   final ImagePicker _picker = ImagePicker();
 
-  MediaCategory _category = MediaCategory.book;
-  double _rating = 3.5;
+  late final TextEditingController _titleController;
+  late final TextEditingController _notesController;
+  late MediaCategory _category;
+  late double _rating;
+  late Uint8List? _coverBytes;
+  bool _coverCleared = false;
   bool _saving = false;
-  Uint8List? _coverBytes;
+
+  bool get _isEdit => widget.initial != null;
+
+  @override
+  void initState() {
+    super.initState();
+    _titleController = TextEditingController(text: widget.initial?.title ?? '');
+    _notesController =
+        TextEditingController(text: widget.initial?.notes ?? '');
+    _category = widget.initial?.category ?? MediaCategory.book;
+    _rating = widget.initial?.rating ?? 3.5;
+    _coverBytes = widget.initial?.coverBytes;
+  }
 
   @override
   void dispose() {
-    _title.dispose();
-    _notes.dispose();
+    _titleController.dispose();
+    _notesController.dispose();
     super.dispose();
   }
 
@@ -50,23 +77,48 @@ class _AddMediaDialogState extends State<AddMediaDialog> {
     setState(() => _saving = true);
 
     final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
-    final MediaItem? added = await context.read<ShelfProvider>().addItem(
-          title: _title.text,
-          category: _category,
-          coverBytes: _coverBytes,
-          rating: _rating,
-          notes: _notes.text,
-        );
-    if (!mounted) return;
-    Navigator.of(context).pop();
-    if (added != null) {
-      messenger.showSnackBar(
-        SnackBar(content: Text('"${added.title}" is now on your shelf.')),
+    final ShelfProvider shelf = context.read<ShelfProvider>();
+    final MediaItem? original = widget.initial;
+
+    if (original == null) {
+      final MediaItem? added = await shelf.addItem(
+        title: _titleController.text,
+        category: _category,
+        coverBytes: _coverBytes,
+        rating: _rating,
+        notes: _notesController.text,
       );
+      if (!mounted) return;
+      Navigator.of(context).pop();
+      if (added != null) {
+        messenger.showSnackBar(
+          SnackBar(content: Text('"${added.title}" is now on your shelf.')),
+        );
+      }
+    } else {
+      final bool ok = await shelf.updateItem(
+        id: original.id,
+        title: _titleController.text,
+        category: _category,
+        coverBytes: _coverBytes,
+        clearCover: _coverCleared,
+        rating: _rating,
+        notes: _notesController.text,
+      );
+      if (!mounted) return;
+      Navigator.of(context).pop();
+      if (ok) {
+        messenger.showSnackBar(
+          SnackBar(content: Text('"${_titleController.text.trim()}" was updated.')),
+        );
+      }
     }
   }
 
-  void _removeCover() => setState(() => _coverBytes = null);
+  void _removeCover() => setState(() {
+        _coverBytes = null;
+        _coverCleared = true;
+      });
 
   Future<void> _pickCover() async {
     try {
@@ -116,7 +168,7 @@ class _AddMediaDialogState extends State<AddMediaDialog> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
             Text(
-              'Add to your shelf',
+              _isEdit ? 'Edit this piece' : 'Add to your shelf',
               style: GoogleFonts.chewy(
                 fontSize: 22,
                 color: AppColors.ink,
@@ -124,7 +176,9 @@ class _AddMediaDialogState extends State<AddMediaDialog> {
             ),
             const SizedBox(height: 4),
             Text(
-              'Reserve a piece of your collection.',
+              _isEdit
+                  ? 'Update the details of this piece.'
+                  : 'Reserve a piece of your collection.',
               style: GoogleFonts.outfit(
                 fontSize: 12.5,
                 color: AppColors.parchment,
@@ -138,7 +192,7 @@ class _AddMediaDialogState extends State<AddMediaDialog> {
                 children: <Widget>[
                   TextFormField(
                     key: const Key('add-title'),
-                    controller: _title,
+                    controller: _titleController,
                     autofocus: true,
                     textInputAction: TextInputAction.next,
                     decoration: const InputDecoration(
@@ -188,7 +242,7 @@ class _AddMediaDialogState extends State<AddMediaDialog> {
                   const SizedBox(height: 14),
                   TextFormField(
                     key: const Key('add-notes'),
-                    controller: _notes,
+                    controller: _notesController,
                     maxLines: 3,
                     decoration: const InputDecoration(
                       labelText: 'Notes',
@@ -218,7 +272,7 @@ class _AddMediaDialogState extends State<AddMediaDialog> {
                             height: 18,
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
-                        : const Text('Add to your shelf'),
+                        : Text(_isEdit ? 'Save changes' : 'Add to your shelf'),
                   ),
                 ),
               ],

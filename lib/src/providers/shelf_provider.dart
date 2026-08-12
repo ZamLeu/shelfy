@@ -98,6 +98,45 @@ class ShelfProvider extends ChangeNotifier {
 
   Future<void> removeItem(String id) => _repository.remove(id);
 
+  /// Updates an existing piece in place (title, category, rating, notes and
+  /// cover). Returns false when the piece is gone or validation fails.
+  Future<bool> updateItem({
+    required String id,
+    required String title,
+    required MediaCategory category,
+    String imageUrl = '',
+    Uint8List? coverBytes,
+    bool clearCover = false,
+    required double rating,
+    String? notes,
+  }) async {
+    final MediaItem? existing = itemById(id);
+    if (existing == null) return false;
+
+    final String trimmedTitle = title.trim();
+    if (trimmedTitle.isEmpty) return false;
+
+    final String trimmedImage = imageUrl.trim();
+    if (trimmedImage.isNotEmpty && !_looksLikeUrl(trimmedImage)) return false;
+
+    final String? trimmedNotes = notes?.trim();
+    final Uint8List? nextCover =
+        clearCover ? null : (coverBytes ?? existing.coverBytes);
+
+    final MediaItem updated = MediaItem(
+      id: existing.id,
+      title: trimmedTitle,
+      category: category,
+      imageUrl: trimmedImage,
+      coverBytes: nextCover,
+      rating: rating.clamp(1.0, 5.0),
+      addedAt: existing.addedAt,
+      notes: (trimmedNotes == null || trimmedNotes.isEmpty) ? null : trimmedNotes,
+    );
+    await _repository.update(updated);
+    return true;
+  }
+
   static bool _looksLikeUrl(String value) {
     final Uri? uri = Uri.tryParse(value);
     return uri != null && (uri.hasScheme || uri.hasAuthority);
