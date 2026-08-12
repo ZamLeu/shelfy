@@ -3,8 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:shelfy/src/theme/app_colors.dart';
 
 /// Five tappable stars with half-step precision (tap the left or right half of
-/// a star). Fills spring into place whenever the rating moves, and the star
-/// under the finger gives a quick tactile pop.
+/// a star). Unfilled stars sit as soft grey ghosts; the gold fill springs into
+/// place whenever the rating moves, and the star under the finger gives a
+/// quick tactile pop.
 class StarRatingInput extends StatefulWidget {
   const StarRatingInput({
     super.key,
@@ -57,38 +58,46 @@ class _StarRatingInputState extends State<StarRatingInput> {
           scale: _hotStar == index ? 1.18 : 1.0,
           duration: const Duration(milliseconds: 140),
           curve: Curves.easeOutBack,
-          child: Stack(
-            alignment: Alignment.center,
-            children: <Widget>[
-              Icon(
-                Icons.star_border_rounded,
-                size: _size,
-                color: AppColors.ink.withValues(alpha: 0.35),
-              ),
-              Positioned.fill(
-                child: ClipRect(
-                  child: TweenAnimationBuilder<double>(
-                    tween: Tween<double>(end: fill),
-                    duration: const Duration(milliseconds: 280),
-                    curve: Curves.easeOutCubic,
-                    builder:
-                        (BuildContext context, double animated, Widget? child) =>
-                            Align(
-                      alignment: Alignment.centerLeft,
-                      child: SizedBox(
-                        width: _slot * animated,
+          child: Center(
+            child: SizedBox(
+              width: _size,
+              height: _size,
+              child: Stack(
+                children: <Widget>[
+                  Icon(
+                    Icons.star_rounded,
+                    size: _size,
+                    color: AppColors.ink.withValues(alpha: 0.2),
+                  ),
+                  ClipRect(
+                    clipBehavior: Clip.hardEdge,
+                    child: TweenAnimationBuilder<double>(
+                      tween: Tween<double>(end: fill),
+                      duration: const Duration(milliseconds: 280),
+                      curve: Curves.easeOutCubic,
+                      builder:
+                          (BuildContext context, double animated, Widget? child) =>
+                              Align(
+                        alignment: Alignment.centerLeft,
+                        widthFactor: animated,
+                        heightFactor: 1,
                         child: child,
                       ),
-                    ),
-                    child: Icon(
-                      Icons.star_rounded,
-                      size: _size,
-                      color: AppColors.gilt,
+                      child: Icon(
+                        Icons.star_rounded,
+                        size: _size,
+                        color: AppColors.gilt,
+                      ),
                     ),
                   ),
-                ),
+                  Icon(
+                    Icons.star_border_rounded,
+                    size: _size,
+                    color: AppColors.ink.withValues(alpha: 0.35),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       ),

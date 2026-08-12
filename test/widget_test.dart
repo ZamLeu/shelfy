@@ -14,6 +14,7 @@ import 'package:shelfy/src/providers/auth_provider.dart';
 import 'package:shelfy/src/providers/shelf_provider.dart';
 import 'package:shelfy/src/services/export_service.dart';
 import 'package:shelfy/src/ui/shelfy_app.dart';
+import 'package:shelfy/src/ui/widgets/star_rating_input.dart';
 
 void main() {
   setUp(() {
@@ -197,6 +198,56 @@ void main() {
 
     expect(find.text('Dune Messiah'), findsOneWidget);
     expect(find.text('Dune'), findsNothing);
+  });
+
+  testWidgets('tapping 4 stars empties the 5th (rating regression)', (
+    WidgetTester tester,
+  ) async {
+    double rating = 5.0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Center(
+            child: StatefulBuilder(
+              builder: (BuildContext context, StateSetter setState) {
+                return StarRatingInput(
+                  value: rating,
+                  onChanged: (double next) => setState(() => rating = next),
+                );
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final Rect row = tester.getRect(find.byType(StarRatingInput));
+
+    // At a full 5.0 every star is fully gold and concentric with its outline.
+    final Finder clips = find.descendant(
+      of: find.byType(StarRatingInput),
+      matching: find.byType(ClipRect),
+    );
+    for (int i = 0; i < 5; i++) {
+      expect(tester.getSize(clips.at(i)).width, closeTo(22.0, 0.01),
+          reason: 'star $i fill should be a full icon at 5.0');
+      expect(tester.getRect(clips.at(i)).left, closeTo(row.left + i * 26 + 2, 0.5),
+          reason: 'star $i gold fill must be concentric with its outline');
+    }
+
+    // Simulate clicking the 4th star (its right half) from a full 5.0.
+    await tester.tapAt(Offset(row.left + 3 * 26 + 20, row.top + 13));
+    await tester.pumpAndSettle();
+
+    expect(rating, 4.0);
+
+    // The 5th star's gold fill collapses to nothing…
+    expect(tester.getSize(clips.at(4)).width, closeTo(0.0, 0.01));
+    // …while the first four stay full (spot-check the 2nd too).
+    expect(tester.getSize(clips.at(1)).width, closeTo(22.0, 0.01));
+    expect(tester.getSize(clips.at(3)).width, closeTo(22.0, 0.01));
+    expect(tester.getRect(clips.at(3)).left, closeTo(row.left + 3 * 26 + 2, 0.5));
   });
 }
 
