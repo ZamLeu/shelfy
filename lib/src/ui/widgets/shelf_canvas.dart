@@ -116,11 +116,12 @@ class ShelfLayout {
   final int columns;
   final double cardWidth;
 
-  /// The text block below each cover.
-  static const double textBlock = MediaCard.textBlockHeight + 12;
+  /// The text block below each cover (title 2 lines + meta line) — must match
+  /// the real [MediaCard] height so grid cells leave no dead space.
+  static const double textBlock = MediaCard.textBlockHeight;
 
-  /// The cover occupies a 1 : 0.62 box.
-  static const double coverAspect = 0.62;
+  /// The cover occupies a 2 : 3.25 (width : height) book box.
+  static const double coverAspect = MediaCover.coverAspect;
 
   double get cardHeight => cardWidth / coverAspect + textBlock;
 

@@ -8,8 +8,8 @@ import 'package:shelfy/src/ui/widgets/catalog_tag.dart';
 import 'package:shelfy/src/ui/widgets/fallback_cover.dart';
 import 'package:shelfy/src/ui/widgets/rating_pill.dart';
 
-/// A 2:3.25 book-cloth cover. Used by the grid, the export composite, and
-/// the detail sheet; width drives every interior ratio.
+/// A 2 : 3.25 book-cloth cover (width : height). Used by the grid, the export
+/// composite, and the detail sheet; width drives every interior ratio.
 class MediaCover extends StatelessWidget {
   const MediaCover({
     super.key,
@@ -17,6 +17,10 @@ class MediaCover extends StatelessWidget {
     required this.width,
     this.radius = 10,
   });
+
+  /// Cover proportion — a portrait book, height = width / 0.62. Shared with
+  /// the grid cell maths ([ShelfLayout]) so cells never leave dead space.
+  static const double coverAspect = 2 / 3.25;
 
   final MediaItem item;
   final double width;
@@ -27,7 +31,7 @@ class MediaCover extends StatelessWidget {
     return SizedBox(
       width: width,
       child: AspectRatio(
-        aspectRatio: 1 / 0.62,
+        aspectRatio: coverAspect,
         child: Stack(
           fit: StackFit.expand,
           children: <Widget>[

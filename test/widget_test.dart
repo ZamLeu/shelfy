@@ -178,6 +178,9 @@ void main() {
         title: 'Inception', category: MediaCategory.movie, rating: 5.0);
     await tester.pumpAndSettle();
 
+    // Tall portrait covers push later cards below the fold — scroll first.
+    await tester.ensureVisible(find.text('Dune'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Dune'));
     await tester.pumpAndSettle();
 
