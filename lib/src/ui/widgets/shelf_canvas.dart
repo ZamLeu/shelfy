@@ -12,9 +12,9 @@ import 'package:shelfy/src/ui/widgets/shelf_frame.dart';
 
 /// Compact desktop grid metrics for the shelving.
 const double kMaxCardWidth = 170;
-const double kGridGap = 16;
+const double kGridGap = 12;
 const double kGridPadding = 16;
-const double kGridRowGap = 20;
+const double kGridRowGap = 14;
 
 /// The main canvas. A `Screenshot` + `RepaintBoundary` around the live
 /// [ShelfFrame] powers the "current view" HD export.
@@ -32,7 +32,8 @@ class ShelfCanvas extends StatelessWidget {
         builder: (BuildContext context, BoxConstraints constraints) {
           final double available =
               constraints.maxWidth.isFinite ? constraints.maxWidth : 0;
-          final ShelfLayout layout = ShelfLayout.fromWidth(available);
+          final ShelfLayout layout =
+              ShelfLayout.fromWidth(available, itemCount: shelf.items.length);
           final Widget body = shelf.isEmpty
               ? const Expanded(child: EmptyShelfView())
               : Expanded(
@@ -105,12 +106,17 @@ class ShelfLayout {
 
   double get cardAspectRatio => cardWidth / cardHeight;
 
-  /// Columns limited by the *frame interior*, then ceil'd so cells never
-  /// exceed [kMaxCardWidth].
-  static ShelfLayout fromWidth(double width) {
+  /// Columns limited by the *frame interior* (ceil'd so cells never exceed
+  /// [kMaxCardWidth]), then never exceed the shelved piece count so sparse
+  /// shelves fill the row edge-to-edge instead of leaving a wide white slot.
+  /// Pass a negative [itemCount] to skip the count cap (filtered views).
+  static ShelfLayout fromWidth(double width, {int itemCount = -1}) {
     int columns = ((width - kGridPadding * 2 + kGridGap) / (kMaxCardWidth + kGridGap))
         .floor();
     if (columns < 1) columns = 1;
+    if (itemCount >= 0 && columns > itemCount) {
+      columns = itemCount < 1 ? 1 : itemCount;
+    }
     final double cardWidth =
         (width - kGridPadding * 2 - kGridGap * (columns - 1)) / columns;
     return ShelfLayout(columns: columns, cardWidth: cardWidth);
